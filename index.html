@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>THRAX AI CLIPPER</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0912;--panel:#171322;--line:#302642;--purple:#9b5cff;--muted:#b8adc9}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#24153b,#0b0912 55%);color:#fff;font:15px system-ui}
+main{max-width:850px;margin:auto;padding:22px 15px 50px}.brand{font-size:28px;font-weight:900;letter-spacing:1px}.brand span{color:#b88aff}
+.sub{color:var(--muted);margin:4px 0 22px}.card{background:#171322eF;border:1px solid var(--line);border-radius:18px;padding:17px;margin:13px 0}
+h2{font-size:18px;margin:0 0 13px}label{display:block;color:#d8cce8;margin:12px 0 6px}
+input,select,button{width:100%;padding:13px;border-radius:11px;border:1px solid var(--line);background:#0f0c17;color:#fff;font-size:15px}
+button{background:linear-gradient(90deg,#7c3aed,#a855f7);border:0;font-weight:800;margin-top:12px;cursor:pointer}
+.small{font-size:12px;color:var(--muted);line-height:1.5}.status{padding:10px;border-radius:10px;background:#211a2e;margin-top:10px;white-space:pre-wrap}
+.job{border-top:1px solid var(--line);padding:12px 0}.pill{color:#d6baff;font-size:12px}.clip{display:block;color:#c6a3ff;margin:6px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.feature{background:#211a2e;padding:10px;border-radius:10px}
+@media(max-width:520px){.grid{grid-template-columns:1fr}.brand{font-size:24px}}
+</style></head>
+<body><main>
+<div class="brand">THRAX <span>AI CLIPPER</span></div>
+<div class="sub">Personal gameplay highlight studio · Mobile friendly</div>
+<div class="card">
+<h2>Upload gameplay</h2>
+<label>Choose game</label>
+<select id="game"><option>BGMI</option><option>Free Fire</option><option>Valorant</option><option>GTA V</option></select>
+<label>Gameplay recording</label><input id="video" type="file" accept="video/*">
+<button onclick="upload()">Analyse & create clips</button>
+<div id="uploadStatus" class="status">Ready for upload.</div>
+<p class="small">Supported: MP4, MOV, MKV, WEBM. Large videos may take time. Keep this service running during processing.</p>
+</div>
+<div class="card">
+<h2>AI metadata generator</h2>
+<label>Game</label><select id="metaGame"><option>BGMI</option><option>Free Fire</option><option>Valorant</option><option>GTA V</option></select>
+<label>Detected moments (comma separated)</label><input id="events" value="gameplay highlight">
+<label>Language</label><select id="language"><option>English</option><option>Hindi</option><option>Hinglish</option></select>
+<button onclick="metadata()">Generate title, caption, tags & hashtags</button>
+<div id="metadataOut" class="status">Metadata will appear here.</div>
+</div>
+<div class="card">
+<h2>YouTube channel</h2><div id="ytStatus" class="small">Checking configuration...</div>
+<button onclick="location.href='/api/youtube/connect'">Connect YouTube</button>
+<p class="small">Requires Google Cloud OAuth setup first. Upload/publishing is not enabled until OAuth callback and secure token storage are completed.</p>
+</div>
+<div class="card"><h2>Detection features</h2>
+<div class="grid">
+<div class="feature">🎯 Headshot indicators</div><div class="feature">💥 Kill feed / eliminations</div>
+<div class="feature">🏆 Clutch / win indicators</div><div class="feature">😂 Funny / action moments</div>
+</div>
+<p class="small">Current detector is an OCR keyword baseline. It may miss events and can produce false matches. Game-specific trained models and labelled gameplay testing are still needed for high accuracy.</p>
+</div>
+<div class="card"><h2>Your processing jobs</h2><button onclick="loadJobs()">Refresh jobs</button><div id="jobs">No jobs loaded yet.</div></div>
+</main>
+<script>
+async function upload(){
+ const f=document.getElementById('video').files[0]; if(!f){alert('Select a gameplay video first');return}
+ const fd=new FormData();fd.append('video',f);fd.append('game',document.getElementById('game').value);
+ const s=document.getElementById('uploadStatus');s.textContent='Uploading...';
+ try{const r=await fetch('/api/upload',{method:'POST',body:fd});const d=await r.json();if(!r.ok)throw Error(d.detail||'Upload failed');s.textContent='Job '+d.job_id+' queued. Refresh jobs for status.';loadJobs()}
+ catch(e){s.textContent='Error: '+e.message}
+}
+async function metadata(){
+ const g=document.getElementById('metaGame').value,e=document.getElementById('events').value,l=document.getElementById('language').value;
+ const r=await fetch('/api/metadata?game='+encodeURIComponent(g)+'&events='+encodeURIComponent(e)+'&language='+encodeURIComponent(l));
+ const d=await r.json();document.getElementById('metadataOut').textContent=JSON.stringify(d,null,2)
+}
+async function loadJobs(){
+ const r=await fetch('/api/jobs');const jobs=await r.json();const box=document.getElementById('jobs');
+ box.innerHTML=jobs.length?'':'No jobs yet.';
+ jobs.forEach(j=>{const div=document.createElement('div');div.className='job';
+ let html='<b>'+j.filename+'</b><br><span class="pill">'+j.game+' · '+j.status+'</span><br>'+j.message;
+ const clips=j.result?.clips||[];clips.forEach(c=>{html+='<br><a class="clip" href="/api/clips/'+encodeURIComponent(c.file)+'">Open clip · '+c.start+'s–'+c.end+'s</a>'});
+ div.innerHTML=html;box.appendChild(div)})
+}
+fetch('/api/youtube/status').then(r=>r.json()).then(d=>document.getElementById('ytStatus').textContent=d.message);
+loadJobs();
+</script></body></html>
